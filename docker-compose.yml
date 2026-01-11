@@ -1,0 +1,63 @@
+services:
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.9
+    container_name: etcd
+    command: >
+      /usr/local/bin/etcd
+      --name etcd
+      --data-dir /etcd-data
+      --listen-client-urls http://0.0.0.0:2379
+      --advertise-client-urls http://etcd:2379
+      --listen-peer-urls http://0.0.0.0:2380
+      --initial-advertise-peer-urls http://etcd:2380
+      --initial-cluster etcd=http://etcd:2380
+      --initial-cluster-state new
+    ports:
+      - '2379:2379'
+
+  patroni1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: patroni1
+    environment:
+      PATRONI_NAME: patroni1
+      PATRONI_SCOPE: pg-cluster
+      PATRONI_ETCD3_HOSTS: etcd:2379
+      PATRONI_RESTAPI_CONNECT_ADDRESS: patroni1:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: patroni1:5432
+    volumes:
+      - pg1:/var/lib/postgresql/data
+    ports:
+      - '5432:5432'
+      - '8008:8008'
+    depends_on:
+      etcd:
+        condition: service_started
+
+  patroni2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: patroni2
+    environment:
+      PATRONI_NAME: patroni2
+      PATRONI_SCOPE: pg-cluster
+      PATRONI_ETCD3_HOSTS: etcd:2379
+      PATRONI_RESTAPI_CONNECT_ADDRESS: patroni2:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: patroni2:5432
+    volumes:
+      - pg2:/var/lib/postgresql/data
+    ports:
+      - '8009:8008'
+    depends_on:
+      etcd:
+        condition: service_started
+
+volumes:
+  pg1:
+    name: pg1
+    driver: local
+  pg2:
+    name: pg2
+    driver: local
